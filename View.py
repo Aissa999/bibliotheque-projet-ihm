@@ -1,181 +1,82 @@
+
 import tkinter as tk
 from tkinter import ttk, messagebox
 
+from Model import CHAMPS
 
-class View:
-    """View : widgets Tkinter uniquement. Aucun accès direct à SQLite."""
+LIBELLES = ("Titre", "Auteur", "Année", "Genre")
 
-    def __init__(self, root):
-        self.root = root
-        self.root.title("Bibliothèque personnelle")
-        self.root.geometry("900x620")
-        self.root.minsize(760, 520)
 
-        self.titre_var = tk.StringVar()
-        self.auteur_var = tk.StringVar()
-        self.annee_var = tk.StringVar()
-        self.genre_var = tk.StringVar()
-        self.critere_var = tk.StringVar(value="Titre")
-        self.recherche_var = tk.StringVar()
+class VueBibliotheque:
+    def __init__(self, racine):
+        self.racine = racine
+        racine.title("Bibliothèque personnelle")
 
-        self.creer_interface()
+        # Frame supérieure : saisie
+        haut = ttk.Frame(racine, padding=10)
+        haut.pack(fill="x")
+        self.saisies = {}
+        for i, (champ, libelle) in enumerate(zip(CHAMPS, LIBELLES)):
+            ttk.Label(haut, text=libelle).grid(row=i, column=0, sticky="w", padx=5, pady=3)
+            self.saisies[champ] = ttk.Entry(haut)
+            self.saisies[champ].grid(row=i, column=1, sticky="ew", pady=3)
+        haut.columnconfigure(1, weight=1)
 
-    def creer_interface(self):
-        principal = ttk.Frame(self.root, padding=15)
-        principal.pack(fill="both", expand=True)
+        # Frame centrale : actions
+        centre = ttk.Frame(racine, padding=5)
+        centre.pack(fill="x")
+        self.boutons = {}
+        for nom in ("Ajouter", "Rechercher", "Modifier", "Supprimer", "Afficher tous", "Quitter"):
+            self.boutons[nom] = ttk.Button(centre, text=nom)
+            self.boutons[nom].pack(side="left", padx=3)
 
-        ttk.Label(
-            principal, text="Bibliothèque personnelle",
-            font=("Arial", 20, "bold")
-        ).pack(pady=(0, 15))
+        # Couleurs pastel, texte sombre (contraste) ; rouge = action destructrice
+        style = ttk.Style()
+        style.theme_use("clam")
+        for nom, couleur in (("Ajouter", "#c8e6c9"), ("Rechercher", "#bbdefb"),
+                             ("Modifier", "#fff9c4"), ("Supprimer", "#ffcdd2"),
+                             ("Afficher tous", "#bbdefb"), ("Quitter", "#e0e0e0")):
+            style.configure(f"{nom}.TButton", background=couleur, foreground="black")
+            style.map(f"{nom}.TButton", background=[("active", couleur)])
+            self.boutons[nom].configure(style=f"{nom}.TButton")
 
-        # Zone de saisie (frame supérieure)
-        formulaire = ttk.LabelFrame(
-            principal, text="Informations du livre", padding=10
-        )
-        formulaire.pack(fill="x", pady=5)
-
-        champs = [
-            ("Titre", self.titre_var),
-            ("Auteur", self.auteur_var),
-            ("Année", self.annee_var),
-            ("Genre", self.genre_var)
-        ]
-
-        for ligne, (texte, variable) in enumerate(champs):
-            ttk.Label(formulaire, text=texte + " :").grid(
-                row=ligne, column=0, sticky="w", padx=6, pady=5
-            )
-            ttk.Entry(formulaire, textvariable=variable, width=42).grid(
-                row=ligne, column=1, sticky="ew", padx=6, pady=5
-            )
-
-        formulaire.columnconfigure(1, weight=1)
-
-        # Zone de recherche
-        recherche = ttk.LabelFrame(
-            principal, text="Recherche d'un livre", padding=10
-        )
-        recherche.pack(fill="x", pady=7)
-
-        ttk.Label(recherche, text="Critère :").grid(
-            row=0, column=0, padx=5, pady=5
-        )
-        self.critere_combo = ttk.Combobox(
-            recherche, textvariable=self.critere_var,
-            values=["Titre", "Auteur", "Année", "Genre"],
-            state="readonly", width=12
-        )
-        self.critere_combo.grid(row=0, column=1, padx=5, pady=5)
-
-        ttk.Label(recherche, text="Valeur :").grid(
-            row=0, column=2, padx=5, pady=5
-        )
-        ttk.Entry(
-            recherche, textvariable=self.recherche_var
-        ).grid(row=0, column=3, sticky="ew", padx=5, pady=5)
-        recherche.columnconfigure(3, weight=1)
-
-        # Zone des boutons d'action : placée AVANT la zone extensible
-        # pour que les six boutons restent toujours visibles.
-        actions = ttk.Frame(principal)
-        actions.pack(fill="x", pady=(8, 4))
-
-        self.btn_ajouter = ttk.Button(actions, text="Ajouter")
-        self.btn_rechercher = ttk.Button(actions, text="Rechercher")
-        self.btn_modifier = ttk.Button(actions, text="Modifier")
-        self.btn_supprimer = ttk.Button(actions, text="Supprimer")
-        self.btn_tout = ttk.Button(actions, text="Afficher tous")
-        self.btn_quitter = ttk.Button(actions, text="Quitter")
-
-        boutons = [
-            self.btn_ajouter, self.btn_rechercher, self.btn_modifier,
-            self.btn_supprimer, self.btn_tout, self.btn_quitter
-        ]
-        for bouton in boutons:
-            bouton.pack(side="left", padx=3, expand=True, fill="x")
-
-        # Zone d'affichage : elle prend l'espace restant au-dessus des actions.
-        affichage = ttk.LabelFrame(
-            principal, text="Liste des livres", padding=8
-        )
-        affichage.pack(fill="both", expand=True, pady=7)
-
-        colonnes = ("id", "titre", "auteur", "annee", "genre")
-        self.table = ttk.Treeview(
-            affichage, columns=colonnes, show="headings",
-            selectmode="browse"
-        )
-        entetes = {
-            "id": "ID",
-            "titre": "Titre",
-            "auteur": "Auteur",
-            "annee": "Année",
-            "genre": "Genre"
-        }
-        largeurs = {"id": 45, "titre": 220, "auteur": 190,
-                    "annee": 90, "genre": 150}
-
-        for colonne in colonnes:
-            self.table.heading(colonne, text=entetes[colonne])
-            self.table.column(
-                colonne, width=largeurs[colonne],
-                anchor="center" if colonne in ("id", "annee") else "w"
-            )
-
-        scrollbar = ttk.Scrollbar(
-            affichage, orient="vertical", command=self.table.yview
-        )
-        self.table.configure(yscrollcommand=scrollbar.set)
+        # Frame inférieure : affichage
+        bas = ttk.Frame(racine, padding=10)
+        bas.pack(fill="both", expand=True)
+        self.table = ttk.Treeview(bas, columns=CHAMPS, show="headings", selectmode="browse")
+        for champ, libelle in zip(CHAMPS, LIBELLES):
+            self.table.heading(champ, text=libelle)
+            self.table.column(champ, width=170)
+        defil = ttk.Scrollbar(bas, orient="vertical", command=self.table.yview)
+        self.table.configure(yscrollcommand=defil.set)
         self.table.pack(side="left", fill="both", expand=True)
-        scrollbar.pack(side="right", fill="y")
+        defil.pack(side="right", fill="y")
 
-
-    # Fonctions demandées dans le sujet
     def get_inputs(self):
-        return (
-            self.titre_var.get().strip(),
-            self.auteur_var.get().strip(),
-            self.annee_var.get().strip(),
-            self.genre_var.get().strip()
-        )
+        return {c: e.get().strip() for c, e in self.saisies.items()}
 
-    def set_inputs(self, livre):
-        _, titre, auteur, annee, genre = livre
-        self.titre_var.set(titre)
-        self.auteur_var.set(auteur)
-        self.annee_var.set(str(annee))
-        self.genre_var.set(genre)
+    def set_inputs(self, valeurs=("", "", "", "")):
+        for champ, valeur in zip(CHAMPS, valeurs):
+            self.saisies[champ].delete(0, "end")
+            self.saisies[champ].insert(0, valeur)
 
     def afficher_liste(self, livres):
-        for element in self.table.get_children():
-            self.table.delete(element)
+        self.table.delete(*self.table.get_children())
+        for ident, *infos in livres:
+            self.table.insert("", "end", iid=str(ident), values=infos)
 
-        for livre in livres:
-            self.table.insert("", "end", values=livre)
+    def selection(self):
+        choix = self.table.selection()
+        return int(choix[0]) if choix else None
 
-    def obtenir_selection(self):
-        selection = self.table.selection()
-        if not selection:
-            return None
-        return self.table.item(selection[0], "values")
+    def valeurs_selection(self):
+        return self.table.item(self.table.selection()[0], "values")
 
-    def vider_champs(self):
-        self.titre_var.set("")
-        self.auteur_var.set("")
-        self.annee_var.set("")
-        self.genre_var.set("")
+    def info(self, message):
+        messagebox.showinfo("Information", message)
 
-    def afficher_message(self, titre, message):
-        messagebox.showinfo(titre, message)
-
-    def afficher_erreur(self, message):
+    def erreur(self, message):
         messagebox.showerror("Erreur", message)
 
-    def confirmer(self, titre, message):
-        return messagebox.askyesno(titre, message)
-
-    def demander_quitter(self):
-        return messagebox.askyesno(
-            "Quitter", "Voulez-vous vraiment fermer l'application ?"
-        )
+    def confirmer(self, question):
+        return messagebox.askyesno("Confirmation", question, default="no")

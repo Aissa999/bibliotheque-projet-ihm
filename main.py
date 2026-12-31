@@ -1,16 +1,12 @@
+
 import tkinter as tk
-from Model import Model
-from View import View
-from Controller import Controller
 
-
-def main():
-    root = tk.Tk()
-    model = Model()
-    view = View(root)
-    Controller(model, view)
-    root.mainloop()
-
+from Model import ModeleBibliotheque
+from View import VueBibliotheque
+from Controller import ControleurBibliotheque
 
 if __name__ == "__main__":
-    main()
+    racine = tk.Tk()
+    controleur = ControleurBibliotheque(ModeleBibliotheque(), VueBibliotheque(racine))
+    controleur.demarrer()
+    racine.mainloop()
